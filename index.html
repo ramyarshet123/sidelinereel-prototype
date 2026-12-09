@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SidelineReel · Roster Tag Check (prototype)</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--ink:#16202c;--mute:#5d6b7a;--line:#e1e5ea;--brand:#0f6e56;--brand2:#e7f4ef;--warn:#9a5b00;--warnbg:#fff4e0;--bad:#b42318;--badbg:#fdecea;--ok:#0f6e56;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45}
+  header{background:var(--ink);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  header h1{font-size:17px;margin:0;font-weight:650}
+  header .sub{color:#b8c4d0;font-size:13px}
+  header button{margin-left:auto}
+  nav{display:flex;gap:6px;padding:12px 20px 0;flex-wrap:wrap}
+  nav button{border:1px solid var(--line);background:#fff;padding:9px 14px;border-radius:8px 8px 0 0;cursor:pointer;font-size:14px;color:var(--mute)}
+  nav button.on{background:var(--card);color:var(--ink);font-weight:600;border-bottom-color:var(--card)}
+  nav .badge{background:var(--bad);color:#fff;border-radius:10px;padding:0 7px;font-size:12px;margin-left:6px}
+  main{background:var(--card);margin:0 20px 20px;border:1px solid var(--line);border-radius:0 10px 10px 10px;padding:20px;min-height:60vh}
+  h2{font-size:18px;margin:0 0 4px}
+  p.lead{color:var(--mute);margin:0 0 16px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;background:#fff}
+  .row{display:flex;gap:12px;align-items:center}
+  .jersey{width:74px;height:74px;border-radius:10px;background:linear-gradient(160deg,#2b5876,#4e4376);color:#fff;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;flex:none;filter:blur(.6px);letter-spacing:1px}
+  .jersey.unk{background:#8a94a0;font-size:22px}
+  .meta{font-size:13px;color:var(--mute)}
+  .why{background:var(--warnbg);color:var(--warn);font-size:13px;border-radius:6px;padding:6px 8px;margin:10px 0}
+  .why.flag{background:var(--badbg);color:var(--bad)}
+  .opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  button{font:inherit;cursor:pointer}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 11px;font-size:14px}
+  .btn:hover{border-color:var(--brand)}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn.danger{color:var(--bad)}
+  .btn.ghost{background:transparent;color:#fff;border-color:#475668}
+  select{font:inherit;font-size:14px;padding:6px;border-radius:7px;border:1px solid var(--line)}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 18px}
+  .stat{border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:120px}
+  .stat b{display:block;font-size:22px}
+  .stat span{font-size:12px;color:var(--mute)}
+  .pill{display:inline-block;font-size:12px;border-radius:10px;padding:1px 8px;margin-right:4px}
+  .pill.ok{background:var(--brand2);color:var(--ok)}
+  .pill.wait{background:var(--warnbg);color:var(--warn)}
+  .pill.bad{background:var(--badbg);color:var(--bad)}
+  .clip{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:8px 0;gap:8px}
+  .clip:first-of-type{border-top:none}
+  .banner{border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:14px}
+  .banner.warn{background:var(--warnbg);color:var(--warn)}
+  .banner.ok{background:var(--brand2);color:var(--ok)}
+  .banner.bad{background:var(--badbg);color:var(--bad)}
+  .thumb{width:54px;height:40px;border-radius:6px;background:#2b5876;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:15px;flex:none}
+  .empty{color:var(--mute);text-align:center;padding:30px}
+  .phone{max-width:390px;border:10px solid var(--ink);border-radius:28px;padding:16px;margin:0 auto}
+  footer{color:var(--mute);font-size:12px;padding:0 20px 24px}
+  footer a{color:var(--mute)}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>SidelineReel · Roster Tag Check</h1>
+    <div class="sub">U12 Girls · Ridgeline Youth Soccer Club · Sat game vs Brightwater · 14 highlight clips detected</div>
+  </div>
+  <button class="btn ghost" onclick="resetAll()">↺ Reset demo</button>
+</header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<footer>Prototype for the SidelineReel PM assessment, <a href="https://ajaia.ai" target="_blank" rel="noopener">Ajaia</a>. Highlight detection and jersey reading are mocked with seeded sample clips. The tagging rules, review queue, reel assembly, send rule and parent flag all run for real in this page. Data resets on reload.</footer>
+
+<script>
+// ---------- Config (these defaults are written into the spec) ----------
+const AUTO_THRESHOLD = 0.90;        // auto-assign when no look-alike number is on the roster
+const CONFUSABLE_THRESHOLD = 0.97;  // stricter bar when a look-alike number IS on the roster
+
+const ROSTER = [
+  {n:1,name:'Sam Okafor'},{n:11,name:'Tess Park'},{n:4,name:'Lena Martins'},{n:14,name:'Maya Chen'},
+  {n:12,name:'Ava Rossi'},{n:21,name:'Nora Singh'},{n:7,name:'Priya Nair'},{n:9,name:'Jordan Lee'},
+  {n:3,name:'Ella Brooks'},{n:23,name:'Kai Duarte'}
+];
+const SEED = [
+  {id:'c1', t:'04:12', action:'Goal',       det:7,    conf:.96, truth:7},
+  {id:'c2', t:'07:40', action:'Save',       det:1,    conf:.81, truth:11},
+  {id:'c3', t:'11:05', action:'Goal',       det:14,   conf:.84, truth:4},
+  {id:'c4', t:'13:22', action:'Assist',     det:9,    conf:.95, truth:9},
+  {id:'c5', t:'16:48', action:'Big play',   det:4,    conf:.99, truth:4},
+  {id:'c6', t:'19:30', action:'Goal',       det:21,   conf:.88, truth:12},
+  {id:'c7', t:'22:15', action:'Tackle',     det:3,    conf:.93, truth:3},
+  {id:'c8', t:'25:51', action:'Goal',       det:11,   conf:.98, truth:11},
+  {id:'c9', t:'29:03', action:'Save',       det:23,   conf:.97, truth:23},
+  {id:'c10',t:'33:37', action:'Shot',       det:12,   conf:.99, truth:12},
+  {id:'c11',t:'36:10', action:'Goal',       det:14,   conf:.98, truth:4},   // confident AND wrong: only a parent can catch it
+  {id:'c12',t:'40:44', action:'Dribble',    det:7,    conf:.91, truth:7},
+  {id:'c13',t:'44:02', action:'Assist',     det:9,    conf:.62, truth:9},
+  {id:'c14',t:'47:29', action:'Big play',   det:null, conf:.40, truth:21},
+];
+
+let clips, tab, sent, sendWarn, parentKid, log;
+
+const nameOf = n => (ROSTER.find(r=>r.n===n)||{}).name || ('#'+n);
+const label = n => '#'+n+' '+nameOf(n);
+
+// Look-alike numbers: one number's digits appear inside the other (1 vs 11, 4 vs 14), or the digits are swapped (12 vs 21).
+function lookalikes(n){
+  if(n==null) return [];
+  const s=String(n);
+  return ROSTER.map(r=>r.n).filter(m=>{
+    if(m===n) return false;
+    const t=String(m);
+    return t.includes(s) || s.includes(t) || (s.length===2 && t===s[1]+s[0]);
+  });
+}
+function triage(c){
+  if(c.det==null) return {status:'review', why:'Jersey number not readable in this clip.'};
+  if(!ROSTER.some(r=>r.n===c.det)) return {status:'review', why:'#'+c.det+' is not on this roster.'};
+  const look = lookalikes(c.det);
+  if(look.length){
+    if(c.conf>=CONFUSABLE_THRESHOLD) return {status:'auto'};
+    return {status:'review', why:'Read as #'+c.det+' ('+Math.round(c.conf*100)+'%), but '+look.map(m=>'#'+m).join(', ')+' '+(look.length>1?'are':'is')+' also on your roster.'};
+  }
+  if(c.conf>=AUTO_THRESHOLD) return {status:'auto'};
+  return {status:'review', why:'Low confidence reading ('+Math.round(c.conf*100)+'%).'};
+}
+
+function resetAll(){
+  clips = SEED.map(c=>{const r=triage(c); return {...c, status:r.status, why:r.why||'', assigned: r.status==='auto'?c.det:null, by: r.status==='auto'?'auto':null};});
+  tab='review'; sent=false; sendWarn=false; parentKid=14; log=[];
+  render();
+}
+
+const pending = () => clips.filter(c=>c.status==='review'||c.status==='flagged');
+const inReel = n => clips.filter(c=>(c.status==='auto'||c.status==='confirmed') && c.assigned===n);
+
+// ---------- Actions ----------
+function assign(id, n){
+  const c=clips.find(x=>x.id===id);
+  c.assigned=n; c.status='confirmed'; c.by='coach';
+  log.push(c.id+' confirmed as '+label(n)+(c.truth!==n?' (in reality the wrong kid: a coach error)':''));
+  render();
+}
+function assignFromSelect(id){
+  const v=document.getElementById('sel-'+id).value;
+  if(v) assign(id, Number(v));
+}
+function exclude(id){
+  const c=clips.find(x=>x.id===id);
+  c.status='excluded'; c.assigned=null; c.by='coach';
+  log.push(c.id+' removed by coach (not a player / unusable)');
+  render();
+}
+function parentFlag(id){
+  const c=clips.find(x=>x.id===id);
+  const was=c.assigned;
+  c.status='flagged'; c.flaggedFrom=was; c.assigned=null;
+  c.why='Parent of '+nameOf(was)+' reported: "This isn\'t my kid." The clip has been taken out of '+nameOf(was)+'\'s reel.';
+  log.push(c.id+' flagged by parent of '+nameOf(was));
+  render();
+}
+function trySend(force){
+  const p=pending().length;
+  if(p && !force){ sendWarn=true; render(); return; }
+  pending().forEach(c=>{ c.status='excluded'; c.assigned=null; c.by='deadline'; });
+  sent=true; sendWarn=false; render();
+}
+function go(t){ tab=t; render(); }
+
+// ---------- Render ----------
+function render(){
+  const p=pending().length;
+  document.getElementById('nav').innerHTML =
+    btn('review','1 · Coach: check tags'+(p?'<span class="badge">'+p+'</span>':'')) +
+    btn('reels','2 · Reels & weekly recap') +
+    btn('parent','3 · Parent view');
+  const m=document.getElementById('main');
+  m.innerHTML = tab==='review'?viewReview():tab==='reels'?viewReels():viewParent();
+}
+function btn(t,txt){return '<button class="'+(tab===t?'on':'')+'" onclick="go(\''+t+'\')">'+txt+'</button>';}
+
+function jersey(c){ return c.det==null?'<div class="jersey unk">?</div>':'<div class="jersey">'+c.det+'</div>'; }
+
+function viewReview(){
+  const auto=clips.filter(c=>c.by==='auto').length;
+  const q=pending();
+  let h='<h2>Check these tags before reels go out</h2><p class="lead">'+auto+' of '+clips.length+' clips were tagged automatically. The ones below could land in the wrong kid\'s reel, so a coach decides. Unchecked clips are <b>left out</b> of reels, never guessed.</p>';
+  if(!q.length){
+    h+='<div class="banner ok">All clear. Every clip is either confirmed or left out. <a href="#" onclick="go(\'reels\');return false">Review reels and send the recap →</a></div>';
+  }
+  h+='<div class="grid">';
+  q.forEach(c=>{
+    const cands = c.status==='flagged'
+      ? lookalikes(c.flaggedFrom).filter(n=>n!==c.flaggedFrom)
+      : [c.det, ...lookalikes(c.det)].filter(n=>n!=null && ROSTER.some(r=>r.n===n));
+    h+='<div class="card"><div class="row">'+jersey(c)+'<div><b>'+c.action+'</b> · '+c.t+'<div class="meta">Clip '+c.id.toUpperCase()+' · ▶ 6s preview</div></div></div>'+
+      '<div class="why'+(c.status==='flagged'?' flag':'')+'">'+c.why+'</div>'+
+      '<div class="meta">Who is this?</div><div class="opts">'+
+      cands.map(n=>'<button class="btn" onclick="assign(\''+c.id+'\','+n+')">'+label(n)+'</button>').join('')+
+      '</div><div class="opts"><select id="sel-'+c.id+'"><option value="">Someone else…</option>'+
+      ROSTER.filter(r=>!cands.includes(r.n)).map(r=>'<option value="'+r.n+'">'+label(r.n)+'</option>').join('')+
+      '</select><button class="btn" onclick="assignFromSelect(\''+c.id+'\')">Assign</button>'+
+      '<button class="btn danger" onclick="exclude(\''+c.id+'\')">Not our player / remove</button></div></div>';
+  });
+  h+='</div>';
+  return h;
+}
+
+function viewReels(){
+  const q=pending().length;
+  const autoN=clips.filter(c=>c.by==='auto').length;
+  const coachN=clips.filter(c=>c.by==='coach'&&c.status==='confirmed').length;
+  const outN=clips.filter(c=>c.status==='excluded').length;
+  const flags=clips.filter(c=>c.flaggedFrom!=null).length;
+  const zero=ROSTER.filter(r=>inReel(r.n).length===0);
+  let h='<h2>This week\'s reels</h2><p class="lead">Each kid\'s reel and thumbnail use only clips that were auto-tagged above the bar or confirmed by the coach.</p>';
+  h+='<div class="stats">'+stat(autoN,'auto-tagged')+stat(coachN,'confirmed by coach')+stat(q,'waiting for review')+stat(outN,'left out')+stat(flags,'parent "not my kid" flags')+'</div>';
+  if(sent) h+='<div class="banner ok">✓ Weekly recap sent to every family on the roster. Unchecked clips were left out, not guessed. Parents can still flag a clip in their reel.</div>';
+  else if(sendWarn) h+='<div class="banner warn"><b>'+q+' clip'+(q>1?'s':'')+' still need'+(q>1?'':'s')+' a coach check.</b> If you send now, '+(q>1?'they':'it')+' will be left out of reels (not guessed). <div class="opts"><button class="btn" onclick="go(\'review\')">Check them first</button><button class="btn primary" onclick="trySend(true)">Send without them</button></div></div>';
+  else h+='<div class="opts" style="margin-bottom:16px"><button class="btn primary" onclick="trySend(false)">Send weekly recap to families</button><span class="meta" style="align-self:center">Default: sends automatically Sun 9:00 AM family local time</span></div>';
+  if(zero.length) h+='<div class="banner bad">Guardrail: '+zero.map(r=>nameOf(r.n)).join(', ')+' '+(zero.length>1?'have':'has')+' no clips this week. The coach gets a nudge to check for missed clips before the send.</div>';
+  h+='<div class="grid">';
+  ROSTER.forEach(r=>{
+    const mine=inReel(r.n);
+    const held=clips.filter(c=>(c.status==='review'&&(c.det===r.n||lookalikes(c.det).includes(r.n))) || (c.status==='flagged'&&c.flaggedFrom===r.n)).length;
+    h+='<div class="card"><div class="row"><div class="thumb">'+(mine[0]?'#'+r.n:'—')+'</div><div><b>'+r.name+'</b> <span class="meta">#'+r.n+'</span><div class="meta">'+mine.length+' clip'+(mine.length===1?'':'s')+(mine[0]?' · thumbnail from '+mine[0].action+' '+mine[0].t:'')+'</div></div></div><div style="margin-top:8px">'+
+      mine.map(c=>'<span class="pill ok">'+c.action+(c.by==='coach'?' ✓coach':'')+'</span>').join('')+
+      (held?'<span class="pill wait">'+held+' possible clip'+(held>1?'s':'')+' awaiting review</span>':'')+
+      '</div></div>';
+  });
+  return h+'</div>';
+}
+function stat(v,l){return '<div class="stat"><b>'+v+'</b><span>'+l+'</span></div>';}
+
+function viewParent(){
+  const mine=inReel(parentKid);
+  let h='<h2>Parent view</h2><p class="lead">What a family sees. If a clip shows someone else\'s child, one tap takes it out and sends it back to the coach.</p>';
+  h+='<div style="margin-bottom:14px">Viewing as the parent of <select onchange="parentKid=Number(this.value);render()">'+ROSTER.map(r=>'<option value="'+r.n+'"'+(r.n===parentKid?' selected':'')+'>'+r.name+' (#'+r.n+')</option>').join('')+'</select></div>';
+  h+='<div class="phone"><b>'+nameOf(parentKid)+'\'s highlights</b><div class="meta" style="margin-bottom:8px">Week of Sat game vs Brightwater</div>';
+  if(!mine.length) h+='<div class="empty">No clips this week yet.</div>';
+  mine.forEach(c=>{
+    const wrong=c.truth!==c.assigned;
+    h+='<div class="clip"><div class="row"><div class="thumb" title="mock frame">'+(wrong?'#'+c.truth:'#'+c.assigned)+'</div><div><b>'+c.action+'</b> · '+c.t+'<div class="meta">'+(wrong?'Hmm, the frame shows #'+c.truth:'▶ Play')+'</div></div></div><button class="btn danger" onclick="parentFlag(\''+c.id+'\')">Not my kid</button></div>';
+  });
+  h+='<div class="opts" style="margin-top:12px"><button class="btn primary">Share reel</button></div></div>';
+  h+='<p class="meta" style="text-align:center;margin-top:12px">Tip for the demo: Maya Chen (#14) has a confident but wrong clip (Goal 36:10, really #4). Flag it, then check tab 1.</p>';
+  return h;
+}
+
+resetAll();
+</script>
+</body>
+</html>
